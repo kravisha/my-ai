@@ -541,7 +541,7 @@ def half_done():
 
 
 def test_a_run_has_a_stable_key_made_from_its_goal():
-    assert run().key == "run:prepare-the-q3-expense-statement"
+    assert run().key == "run:prepare-the-q3-expense-statement-a2360604bbca91da"
     assert Run("x", statement(), key="run:q3").key == "run:q3"
 
 
@@ -643,8 +643,8 @@ def test_open_runs_lists_every_saved_run(client):
     taskrun.save(client, run("prepare the Q3 expense statement"))
     taskrun.save(client, run("prepare the Q2 VAT return"))
     assert sorted(one.key for one in taskrun.open_runs(client)) == [
-        "run:prepare-the-q2-vat-return",
-        "run:prepare-the-q3-expense-statement"]
+        "run:prepare-the-q2-vat-return-bc562eef6bb5c549",
+        "run:prepare-the-q3-expense-statement-a2360604bbca91da"]
 
 
 def test_a_saved_value_with_no_source_is_refused_on_the_way_back(client):

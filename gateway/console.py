@@ -142,14 +142,15 @@ def standing(client: dbaclient.DBAClient, domain: str, *,
 # --- the questions a task parked -----------------------------------------------
 
 def questions(client: dbaclient.DBAClient, *,
-              agent: str = identity.AGENT_ID) -> list[dict]:
+              agent: str = identity.AGENT_ID,
+              errors: list[dict] | None = None) -> list[dict]:
     """Every open question in every saved run, oldest first.
 
     One flat list rather than one per run, because Krish is answering
     questions, not reviewing runs: the run is named on each so that the answer
     can find its way back."""
     found = []
-    for run in taskrun.open_runs(client, agent=agent):
+    for run in taskrun.open_runs(client, agent=agent, errors=errors):
         for one in run.open_questions():
             found.append({"run": run.key, "goal": run.goal, "about": one.about,
                           "asked": one.asked, "tried": one.tried, "of": one.of,
@@ -175,11 +176,13 @@ def reply(client: dbaclient.DBAClient, key: str, about: str, answer: str, *,
     that method makes holds here: nothing asked, nobody named, or somebody the
     question was never put to. `by` defaults to Krish because this is his
     console, and it is still checked against who was asked rather than
-    trusted."""
+    trusted. The name is a claim, not authentication; entered_by separately
+    records the authenticated operator console that entered the claim."""
     run = _saved_run(client, key, agent=agent)
     run.need(about).answered(answer, by=by)
+    run.need(about).question.entered_by = OPERATOR
     taskrun.save(client, run, agent=agent,
-                 reason=f"{by} answered the question about {about!r}")
+                 reason=f"{OPERATOR} entered an answer attributed to {by} about {about!r}")
     return run
 
 
@@ -274,8 +277,11 @@ def main(argv=None) -> int:
               f"{anticipation.NOT_NOW}")
         return 0
     if args.command == "questions":
-        rows = questions(client)
-        if not rows:
+        errors = []
+        rows = questions(client, errors=errors)
+        for error in errors:
+            print(f"run {error['run']} cannot be restored: {error['reason']}", file=sys.stderr)
+        if not rows and not errors:
             print("Nothing waiting.")
         for row in rows:
             print(f"{row['run']}  {row['about']}: {row['asked']}")

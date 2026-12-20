@@ -67,6 +67,8 @@ it came from is a forgery whether it was typed or restored.
 
 from __future__ import annotations
 
+import hashlib
+
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -162,6 +164,7 @@ class Question:
     at: datetime = field(default_factory=_now)
     answer: str | None = None
     answered_by: str = ""
+    entered_by: str = ""
 
     @property
     def open(self) -> bool:
@@ -170,7 +173,8 @@ class Question:
     def to_dict(self) -> dict:
         return {"about": self.about, "asked": self.asked, "tried": self.tried,
                 "of": self.of, "at": self.at.isoformat(),
-                "answer": self.answer, "answered_by": self.answered_by}
+                "answer": self.answer, "answered_by": self.answered_by,
+                "entered_by": self.entered_by}
 
 
 @dataclass
@@ -186,6 +190,8 @@ class Need:
     # "carry on with the independent work" computable rather than a judgement.
     blocked_by: str | None = None
     question: Question | None = None
+    waived_by: str = ""
+    waived_because: str = ""
 
     def found(self, value: str, *, source: str) -> "Need":
         """Fill it, from somewhere.
@@ -241,6 +247,8 @@ class Need:
         and neither may a third party the question was never put to."""
         if self.question is None:
             raise NotFound(f"{self.name}: nothing was asked about this")
+        if not self.question.open:
+            raise NotFound(f"{self.name}: already answered; the existing answer is kept")
         if not (by or "").strip():
             raise NotFound(f"{self.name}: who answered?")
         if value is None:
@@ -268,6 +276,8 @@ class Need:
                 f"{self.name}: {identity.AGENT_ID!r} cannot waive a line of his "
                 f"own work. Leaving something out is the owner's decision, and "
                 f"an assistant who may take it has no holes to report.")
+        self.waived_by = by.strip()
+        self.waived_because = because.strip()
         self.state = WAIVED
         self.source = f"{by.strip()} left it out: {because.strip()}"
         return self
@@ -280,6 +290,7 @@ class Need:
         return {"name": self.name, "means": self.means, "state": self.state,
                 "value": self.value, "source": self.source,
                 "blocked_by": self.blocked_by,
+                "waived_by": self.waived_by, "waived_because": self.waived_because,
                 "question": None if self.question is None
                 else self.question.to_dict()}
 
@@ -467,16 +478,19 @@ RUNNING = "running"
 def _key_for(goal: str) -> str:
     slug = "".join(char if char.isalnum() else "-" for char in goal.lower())
     slug = "-".join(part for part in slug.split("-") if part)
-    return f"run:{slug[:60]}"
+    digest = hashlib.sha256(goal.encode("utf-8")).hexdigest()[:16]
+    return f"run:{slug[:60]}-{digest}"
 
 
 def _when(text: str | None) -> datetime:
-    if not text:
-        return _now()
     try:
-        return datetime.fromisoformat(text)
-    except ValueError:
-        return _now()
+        value = datetime.fromisoformat(text)
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("timezone required")
+        return value
+    except (ValueError, TypeError):
+        raise NotFound("saved timestamp must be valid and include a timezone") from None
+
 
 
 def restore(bundle: dict) -> Run:
@@ -513,14 +527,16 @@ def restore(bundle: dict) -> Run:
             question.at = _when(asked.get("at"))
             if asked.get("answer") is not None:
                 need.answered(asked["answer"], by=asked.get("answered_by") or "")
+                question.entered_by = asked.get("entered_by") or ""
         if state == FOUND:
             need.found(kept.get("value"), source=kept.get("source") or "")
         elif state == WAIVED:
-            need.state = WAIVED
-            need.source = kept.get("source") or ""
-            if not need.source:
-                raise NotFound(
-                    f"{need.name}: saved as left out with nobody's name on it")
+            if not kept.get("source"):
+                raise NotFound(f"{need.name}: saved as left out with nobody's name on it")
+            need.waive(by=kept.get("waived_by") or "",
+                       because=kept.get("waived_because") or "")
+            if need.source != kept.get("source"):
+                raise NotFound(f"{need.name}: saved waiver source disagrees with its fields")
         elif state == UNMET and kept.get("value") is not None:
             raise NotFound(
                 f"{need.name}: the saved run has a value on a line that was "
@@ -553,7 +569,8 @@ def load(client, key: str, *, agent: str = identity.AGENT_ID) -> Run | None:
     return restore({**kept, "key": key})
 
 
-def open_runs(client, *, agent: str = identity.AGENT_ID) -> list[Run]:
+def open_runs(client, *, agent: str = identity.AGENT_ID,
+              errors: list[dict] | None = None) -> list[Run]:
     """Every saved run, whatever state it is in.
 
     A note saved by `record_task_state` sits under the same kind and is not one
@@ -563,7 +580,11 @@ def open_runs(client, *, agent: str = identity.AGENT_ID) -> list[Run]:
                                    limit=200):
         kept = persistence.decode(row)
         if isinstance(kept, dict) and kept.get(MARKER):
-            runs.append(restore({**kept, "key": row.get("name") or ""}))
+            try:
+                runs.append(restore({**kept, "key": row.get("name") or ""}))
+            except (ValueError, RuntimeError, TypeError, AttributeError) as exc:
+                if errors is not None:
+                    errors.append({"run": row.get("name") or "", "reason": str(exc)})
     return runs
 
 

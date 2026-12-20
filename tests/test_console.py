@@ -267,7 +267,7 @@ def test_the_question_a_run_parked_reaches_krish(jarvis, krish):
     waiting = console.questions(krish)
 
     assert [(one["run"], one["about"]) for one in waiting] == \
-        [("run:prepare-the-q3-expense-statement", "software")]
+        [("run:prepare-the-q3-expense-statement-a2360604bbca91da", "software")]
     assert waiting[0]["asked"] == "is the Figma seat business or personal?"
     assert waiting[0]["tried"] == "both cards show it"
     assert waiting[0]["of"] == "krish"
@@ -280,8 +280,8 @@ def test_questions_from_every_run_are_listed_oldest_first(jarvis, krish):
     taskrun.save(jarvis, later)
     taskrun.save(jarvis, a_run())
     assert [one["run"] for one in console.questions(krish)] == [
-        "run:prepare-the-q3-expense-statement",
-        "run:prepare-the-q2-vat-return"]
+        "run:prepare-the-q3-expense-statement-a2360604bbca91da",
+        "run:prepare-the-q2-vat-return-bc562eef6bb5c549"]
 
 
 def test_nothing_is_waiting_when_no_run_asked_anything(jarvis, krish):
@@ -294,10 +294,10 @@ def test_nothing_is_waiting_when_no_run_asked_anything(jarvis, krish):
 def test_krish_answers_a_task_question_from_his_console(jarvis, krish):
     taskrun.save(jarvis, a_run())
 
-    console.reply(krish, "run:prepare-the-q3-expense-statement", "software",
+    console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "software",
                   "business")
 
-    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement")
+    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da")
     software = after.need("software")
     assert software.state == taskrun.ANSWERED
     assert software.value == "business"
@@ -315,10 +315,10 @@ def test_the_answer_is_written_by_the_operator_not_by_jarvis(jarvis, krish):
     wrote it. A field saying `answered_by: krish` inside a row Jarvis wrote
     would be Jarvis's word for it."""
     taskrun.save(jarvis, a_run())
-    console.reply(krish, "run:prepare-the-q3-expense-statement", "software",
+    console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "software",
                   "business")
     rows = persistence.current(jarvis, kind=persistence.TASK,
-                               name="run:prepare-the-q3-expense-statement")
+                               name="run:prepare-the-q3-expense-statement-a2360604bbca91da")
     assert len(rows) == 1 and rows[0]["revision"] == 2
     conn = dba_store.connect()
     try:
@@ -334,24 +334,24 @@ def test_jarvis_cannot_use_the_console_to_answer_his_own_question(jarvis, krish)
     than around it. And nothing is saved on the way to refusing."""
     taskrun.save(jarvis, a_run())
     with pytest.raises(taskrun.NotYours):
-        console.reply(krish, "run:prepare-the-q3-expense-statement", "software",
+        console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "software",
                       "business", by=identity.AGENT_ID)
     with pytest.raises(taskrun.NotYours):
-        console.reply(krish, "run:prepare-the-q3-expense-statement", "software",
+        console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "software",
                       "business", by="somebody else")
-    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement")
+    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da")
     assert after.need("software").state == taskrun.ASKED
     assert len(persistence.history(
-        jarvis, persistence.TASK, "run:prepare-the-q3-expense-statement")) == 1
+        jarvis, persistence.TASK, "run:prepare-the-q3-expense-statement-a2360604bbca91da")) == 1
 
 
 def test_a_reply_about_a_line_nobody_asked_about_is_refused(jarvis, krish):
     taskrun.save(jarvis, a_run())
     with pytest.raises(taskrun.NotFound, match="nothing was asked"):
-        console.reply(krish, "run:prepare-the-q3-expense-statement", "mileage",
+        console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "mileage",
                       "none")
     with pytest.raises(taskrun.NotFound, match="not part of"):
-        console.reply(krish, "run:prepare-the-q3-expense-statement", "rent",
+        console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "rent",
                       "none")
 
 
@@ -362,9 +362,9 @@ def test_a_reply_to_a_run_that_was_never_saved_is_refused(jarvis, krish):
 
 def test_krish_leaves_a_line_out_from_his_console(jarvis, krish):
     taskrun.save(jarvis, a_run())
-    console.leave_out(krish, "run:prepare-the-q3-expense-statement", "mileage",
+    console.leave_out(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "mileage",
                       because="none this quarter")
-    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement")
+    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da")
     assert after.need("mileage").state == taskrun.WAIVED
     assert after.need("mileage").source == "krish left it out: none this quarter"
 
@@ -372,20 +372,20 @@ def test_krish_leaves_a_line_out_from_his_console(jarvis, krish):
 def test_jarvis_cannot_leave_a_line_out_through_the_console(jarvis, krish):
     taskrun.save(jarvis, a_run())
     with pytest.raises(taskrun.NotYours):
-        console.leave_out(krish, "run:prepare-the-q3-expense-statement",
+        console.leave_out(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da",
                           "mileage", because="probably none", by=identity.AGENT_ID)
-    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement")
+    after = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da")
     assert after.need("mileage").state == taskrun.UNMET
 
 
 def test_an_answered_run_can_be_finished_by_jarvis(jarvis, krish):
     """The loop, closed: Jarvis asks, Krish answers here, Jarvis carries on."""
     taskrun.save(jarvis, a_run())
-    console.reply(krish, "run:prepare-the-q3-expense-statement", "software",
+    console.reply(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "software",
                   "business")
-    console.leave_out(krish, "run:prepare-the-q3-expense-statement", "mileage",
+    console.leave_out(krish, "run:prepare-the-q3-expense-statement-a2360604bbca91da", "mileage",
                       because="none this quarter")
-    done = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement").finish()
+    done = taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da").finish()
     assert done["holes"] == [] and done["questions"] == []
 
 
@@ -395,16 +395,16 @@ def test_the_terminal_lists_and_answers_questions(jarvis, krish, monkeypatch, ca
 
     assert console.main(["questions"]) == 0
     shown = capsys.readouterr().out
-    assert "run:prepare-the-q3-expense-statement  software: is the Figma seat" in shown
+    assert "run:prepare-the-q3-expense-statement-a2360604bbca91da  software: is the Figma seat" in shown
     assert "already tried: both cards show it" in shown
 
-    assert console.main(["reply", "run:prepare-the-q3-expense-statement",
+    assert console.main(["reply", "run:prepare-the-q3-expense-statement-a2360604bbca91da",
                          "software", "--answer", "business"]) == 0
     assert "0 question(s) still open" in capsys.readouterr().out
     assert console.main(["questions"]) == 0
     assert "Nothing waiting." in capsys.readouterr().out
 
-    assert console.main(["leave-out", "run:prepare-the-q3-expense-statement",
+    assert console.main(["leave-out", "run:prepare-the-q3-expense-statement-a2360604bbca91da",
                          "mileage", "--because", "none this quarter"]) == 0
-    assert taskrun.load(jarvis, "run:prepare-the-q3-expense-statement") \
+    assert taskrun.load(jarvis, "run:prepare-the-q3-expense-statement-a2360604bbca91da") \
         .need("mileage").state == taskrun.WAIVED
